@@ -22,10 +22,12 @@ namespace ChasingLight
         [SerializeField] private Button btnLeft;
         [SerializeField] private Button btnRight;
 
-        [Header("Pause Button")]
+        [Header("Pause & Instruction Buttons")]
         [SerializeField] private Button btnPause;
+        [SerializeField] private Button btnInstruction;
 
         public event Action OnPauseClicked;
+        public event Action OnInstructionClicked;
 
         [Header("Canvas Control")]
         [SerializeField] private CanvasGroup dpadCanvasGroup;
@@ -87,12 +89,20 @@ namespace ChasingLight
             btnLeft.onClick.AddListener(() => HandleDirectionClicked(EntityCommand.Left));
             btnRight.onClick.AddListener(() => HandleDirectionClicked(EntityCommand.Right));
             btnPause.onClick.AddListener(HandlePauseClicked);
+            if (btnInstruction != null)
+                btnInstruction.onClick.AddListener(HandleInstructionClicked);
         }
 
         private void HandlePauseClicked()
         {
             AudioManager.Instance?.PlayUI(SoundID.UI_Click);
             OnPauseClicked?.Invoke();
+        }
+
+        private void HandleInstructionClicked()
+        {
+            AudioManager.Instance?.PlayUI(SoundID.UI_Click);
+            OnInstructionClicked?.Invoke();
         }
 
         private void HandleDirectionClicked(EntityCommand command)
@@ -104,6 +114,8 @@ namespace ChasingLight
         public void SetPauseInteractable(bool interactable)
         {
             btnPause.interactable = interactable;
+            if (btnInstruction != null)
+                btnInstruction.interactable = interactable;
         }
 
         public void SetInputInteractable(bool interactable)
