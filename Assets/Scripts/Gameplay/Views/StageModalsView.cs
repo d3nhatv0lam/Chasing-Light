@@ -14,6 +14,7 @@ namespace ChasingLight
         [SerializeField] private GameObject pausePanel;
         [SerializeField] private GameObject victoryPanel;
         [SerializeField] private GameObject defeatPanel;
+        [SerializeField] private InstructionPopupView instructionPopup;
 
         [Header("Reusable Modal Cards")]
         [SerializeField] private UIModalCard pauseCard;
@@ -75,6 +76,10 @@ namespace ChasingLight
             // Defeat
             btnDefeatRetry.onClick.AddListener(() => OnButtonClicked(OnRestartRequested));
             btnDefeatHome.onClick.AddListener(() => OnButtonClicked(OnHomeRequested));
+
+            // Instruction
+            if (instructionPopup != null)
+                instructionPopup.OnCloseRequested += () => OnResumeRequested?.Invoke();
         }
 
         private void OnButtonClicked(Action callback)
@@ -93,6 +98,15 @@ namespace ChasingLight
                 pauseCard.PopIn();
             else if (pausePanel != null)
                 pausePanel.SetActive(true);
+        }
+
+        public void ShowInstruction()
+        {
+            HideAll();
+            overlayDim.SetActive(true);
+
+            if (instructionPopup != null)
+                instructionPopup.Show();
         }
 
         public void ShowVictory(int stars, int steps, int timeSeconds, StageAsset nextStage, Difficulty currentDiff)
@@ -176,6 +190,8 @@ namespace ChasingLight
 
             if (defeatCard != null) defeatCard.PopOut();
             else if (defeatPanel != null) defeatPanel.SetActive(false);
+
+            if (instructionPopup != null) instructionPopup.Hide();
         }
 
         private void StopAllModalCoroutines()

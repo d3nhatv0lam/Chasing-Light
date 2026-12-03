@@ -162,7 +162,12 @@ namespace ChasingLight
         private void Start()
         {
             AudioManager.Instance?.PlayBGM(SoundID.BGM_Main);
+            string bootMessage = BootController.ConsumePendingLoginMessage();
             TryAutoLogin();
+
+            // Thông báo từ BootScene (vd. phiên đăng nhập hết hạn)
+            if (!string.IsNullOrEmpty(bootMessage) && (_authService == null || !_authService.HasSavedSession))
+                ShowMessage(_loginMessageText, bootMessage, MessageType.Error);
         }
 
         private void TryAutoLogin()

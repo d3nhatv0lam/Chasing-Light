@@ -83,6 +83,7 @@ namespace ChasingLight
         {
             hudView.OnCommandInput += HandleCommand;
             hudView.OnPauseClicked += TogglePause;
+            hudView.OnInstructionClicked += OpenInstruction;
 
             modalsView.OnResumeRequested += ResumeGame;
             modalsView.OnRestartRequested += RestartStage;
@@ -94,6 +95,7 @@ namespace ChasingLight
         {
             hudView.OnCommandInput -= HandleCommand;
             hudView.OnPauseClicked -= TogglePause;
+            hudView.OnInstructionClicked -= OpenInstruction;
 
             modalsView.OnResumeRequested -= ResumeGame;
             modalsView.OnRestartRequested -= RestartStage;
@@ -421,6 +423,15 @@ namespace ChasingLight
                 modalsView.ShowPause();
             else
                 modalsView.HideAll();
+        }
+
+        public void OpenInstruction()
+        {
+            if (_isGameOver) return;
+
+            _isPaused = true;
+            Time.timeScale = 0f;
+            modalsView.ShowInstruction();
         }
 
         private void ResumeGame()
