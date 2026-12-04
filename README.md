@@ -95,7 +95,7 @@
 
 ### Luồng Scene chính
 
-`Boot` → `Login` → `MainMenu` → `DifficultySelect` → `StoryScene` / `Game` / `Settings`
+`Boot` → `Login` → `StoryScene` → `MainMenu` → `DifficultySelect` →  `Game` / `Settings`
 
 ### Công cụ dành cho Developer (Unity Editor)
 
@@ -139,7 +139,6 @@ Chasing-Light/
 │       └── UI/                 # Controllers cho Boot, Auth, MainMenu, DifficultySelect, Leaderboard, Settings, Story
 ├── Packages/manifest.json      # Danh sách Unity packages
 ├── ProjectSettings/            # ProjectVersion.txt (6000.6.2f1) & cấu hình Unity
-├── .github/workflows/ci.yml    # GitHub Actions: chạy Edit Mode Tests qua GameCI
 └── LICENSE
 ```
 
