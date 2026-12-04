@@ -203,13 +203,7 @@ namespace ChasingLight
             ParseJwtAccountFlags(token, out bool hasEmailProvider, out bool hasGoogleProvider);
             _hasLinkedOAuth = hasGoogleProvider;
 
-            bool hasSavedPasswordFlag = !string.IsNullOrEmpty(ActiveUserId) &&
-                                        PlayerPrefs.GetInt(GetHasPasswordPrefKey(ActiveUserId), 0) == 1;
-
-            if (hasEmailProvider)
-                MarkAccountHasPassword(ActiveUserId);
-
-            if (_passwordSetInSession || hasEmailProvider || hasSavedPasswordFlag)
+            if (_passwordSetInSession || hasEmailProvider)
                 _accountType = AccountType.EmailPass;
             else if (hasGoogleProvider)
                 _accountType = AccountType.OAuth;
@@ -540,7 +534,6 @@ namespace ChasingLight
                     }
 
                     PersistUpdatedSession(result.Data);
-                    MarkAccountHasPassword(ActiveUserId);
                     ClearPasswordInputs();
                     SetPasswordSubPanel(PasswordMode.Display);
                     ShowProfileStatus("Password changed successfully!", isError: false);
@@ -572,7 +565,6 @@ namespace ChasingLight
 
                 PersistUpdatedSession(result.Data);
                 _passwordSetInSession = true;
-                MarkAccountHasPassword(ActiveUserId);
                 if (_setPasswordInput != null) _setPasswordInput.text = "";
 
                 DetermineAccountType();
@@ -798,7 +790,7 @@ namespace ChasingLight
                                      !string.IsNullOrEmpty(ActiveUserId) &&
                                      string.Equals(candidateAuth.userId, ActiveUserId, StringComparison.OrdinalIgnoreCase);
 
-            // Guard against binding into an existing Google account that already holds saved progress.
+            // Chặn liên kết vào tài khoản Google đã có tiến trình chơi.
             if (!isSameCurrentUser)
             {
                 ShowBindStatus("Checking Google account progress...", isError: false, isInfo: true);
@@ -817,8 +809,7 @@ namespace ChasingLight
                     yield break;
                 }
 
-                // EmailPass -> different empty Google account: snapshot old progress onto the new account
-                // so both accounts stay independent while keeping existing progress.
+                // TK MK -> Google khác chưa có dữ liệu: chép tiến trình cũ sang acc mới để 2 tài khoản độc lập.
                 if (!wasGuest)
                 {
                     string oldToken = ActiveToken;
@@ -943,8 +934,7 @@ namespace ChasingLight
             CompleteBindTransition(syncGuest: true);
         }
 
-        // Probe SignIn via AuthApiClient (never mutates AuthService session) to reject existing emails
-        // that Supabase obfuscates as 200 OK on signup when Confirm Email is enabled.
+        // Thăm dò SignIn qua AuthApiClient (không đổi session AuthService) để chặn email đã tồn tại bị Supabase trả 200 OK khi bật Confirm Email.
         private IEnumerator CheckNewlyRegisteredEmailState()
         {
             var cfg = EffectiveConfig;
@@ -1063,7 +1053,7 @@ namespace ChasingLight
             ShowBindStatus(ToEnglishAuthError(error), isError: true);
         }
 
-        // Translate Vietnamese messages emitted by shared AuthService/GoogleOAuthLocalListener without modifying them.
+        // Chuyển sang tiếng Anh các thông báo tiếng Việt từ AuthService/GoogleOAuthLocalListener (không sửa file dùng chung).
         public static string ToEnglishAuthError(string error)
         {
             if (string.IsNullOrWhiteSpace(error))
@@ -1214,8 +1204,7 @@ namespace ChasingLight
                 if (claims.user_metadata != null && claims.user_metadata.has_password)
                     hasEmailProvider = true;
 
-                // Always inspect amr (session auth method) because an OAuth user who later set a password
-                // may still have only ["google"] in app_metadata.providers when signing in with password.
+                // Luôn kiểm tra amr vì tài khoản OAuth sau khi đặt mật khẩu vẫn có thể chỉ có ["google"] trong app_metadata.providers.
                 if (claims.amr != null)
                 {
                     foreach (var entry in claims.amr)
@@ -1234,15 +1223,6 @@ namespace ChasingLight
             }
         }
 
-        private static string GetHasPasswordPrefKey(string userId) => $"account_has_password_{userId}";
-
-        private static void MarkAccountHasPassword(string userId)
-        {
-            if (string.IsNullOrEmpty(userId)) return;
-            PlayerPrefs.SetInt(GetHasPasswordPrefKey(userId), 1);
-            PlayerPrefs.Save();
-        }
-
         private static void MarkProviderFlag(string provider, ref bool hasEmail, ref bool hasGoogle)
         {
             if (string.IsNullOrEmpty(provider)) return;
@@ -1252,7 +1232,6 @@ namespace ChasingLight
 
         // ── Native File Picker (Editor + Windows Standalone) ──────────────────
 
-        // shortcut: Windows + Editor file picker only; add platform branch if macOS/Linux builds are added.
         private static string OpenImageFileDialog()
         {
 #if UNITY_EDITOR
