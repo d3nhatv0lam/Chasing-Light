@@ -1,6 +1,5 @@
 # Chasing Light
 
-[![Unity CI](https://github.com/d3nhatv0lam/Chasing-Light/actions/workflows/ci.yml/badge.svg)](https://github.com/d3nhatv0lam/Chasing-Light/actions/workflows/ci.yml)
 ![Unity 6000.6.2f1](https://img.shields.io/badge/Unity-6000.6.2f1-000000?logo=unity)
 ![URP 2D](https://img.shields.io/badge/Render%20Pipeline-URP%202D-blueviolet)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
