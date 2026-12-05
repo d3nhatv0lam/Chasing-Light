@@ -2476,7 +2476,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0d933563639144d0a7a613412477f730, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ChasingLight.StageController
-  currentStageAsset: {fileID: 11400000, guid: 3c723dffcb32fe74ea4c0a8314f58ab1, type: 2}
+  currentStageAsset: {fileID: 11400000, guid: 3ceb598bdae98c94aaa85d2bf848226b, type: 2}
   stepDuration: 0.15
   gridView: {fileID: 487725531}
   hudView: {fileID: 1234490173}
@@ -6895,7 +6895,7 @@ MonoBehaviour:
       m_Calls: []
   m_text: 
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 50b001c15bb63134aaf950bdb1ed26c0, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 3798013245983754027, guid: 50b001c15bb63134aaf950bdb1ed26c0, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
@@ -6962,7 +6962,7 @@ MonoBehaviour:
   m_margin: {x: 0, y: 0, z: 0, w: 0}
   m_isUsingLegacyAnimationComponent: 0
   m_isVolumetricText: 0
-  m_hasFontAssetChanged: 0
+  m_hasFontAssetChanged: 1
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
 --- !u!222 &1440098172
@@ -7468,8 +7468,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: -231}
-  m_SizeDelta: {x: -350, y: -638}
+  m_AnchoredPosition: {x: 0, y: -262.5}
+  m_SizeDelta: {x: -350, y: -675}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1605914987
 MonoBehaviour:
@@ -7895,28 +7895,16 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ChasingLight.InstructionPopupView
   instructionPages:
   - video: {fileID: 0}
-    description: 
+    description: Use WASD, the Arrow Keys, or the on-screen buttons to move one tile at a time. Reach the altar and return the stone to win.
     fallbackImage: {fileID: -8259061934134676003, guid: 0585c46fb2e55f347a5ccd63f6c3e668, type: 3}
-  - video: {fileID: 32900000, guid: 62f74c11996ea22429d1ccd09b8af929, type: 3}
-    description: "\u1EE5iihshxfgiohsihgiohfgohdiofg"
+  - video: {fileID: 32900000, guid: b883b88831a35714482ff90dea99bf21, type: 3}
+    description: Step on a switch to activate the matching bridge. Blue and yellow switches work the same way - each activates bridges of its own color.
     fallbackImage: {fileID: 0}
-  - video: {fileID: 0}
-    description: 
+  - video: {fileID: 32900000, guid: b22245e8df8f2e142bd2ca931bea08b7, type: 3}
+    description: Press Up or Down to climb a ladder. A single move takes you all the way to the top or bottom - not one rung at a time.
     fallbackImage: {fileID: 0}
-  - video: {fileID: 0}
-    description: 
-    fallbackImage: {fileID: 0}
-  - video: {fileID: 0}
-    description: 
-    fallbackImage: {fileID: 0}
-  - video: {fileID: 0}
-    description: 
-    fallbackImage: {fileID: 0}
-  - video: {fileID: 0}
-    description: 
-    fallbackImage: {fileID: 0}
-  - video: {fileID: 0}
-    description: 
+  - video: {fileID: 32900000, guid: f657948b4cadd6243bff0dd4ec217d0c, type: 3}
+    description: Step into an active portal to teleport to its linked destination. Portals close after use and can be opened or closed using switches.
     fallbackImage: {fileID: 0}
   videoPlayer: {fileID: 1828395621}
   videoDisplay: {fileID: 1040725229}
@@ -8091,7 +8079,7 @@ MonoBehaviour:
       m_Calls: []
   m_text: 0 / 0
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 50b001c15bb63134aaf950bdb1ed26c0, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 3798013245983754027, guid: 50b001c15bb63134aaf950bdb1ed26c0, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
@@ -8158,7 +8146,7 @@ MonoBehaviour:
   m_margin: {x: 0, y: 0, z: 0, w: 0}
   m_isUsingLegacyAnimationComponent: 0
   m_isVolumetricText: 0
-  m_hasFontAssetChanged: 0
+  m_hasFontAssetChanged: 1
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
 --- !u!222 &1870086410
