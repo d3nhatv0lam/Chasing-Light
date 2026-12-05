@@ -230,6 +230,7 @@ namespace ChasingLight
         private void Update()
         {
             HandleOtpBackspaceNavigation();
+            HandleOtpPasteShortcut();
         }
 
         // ─────────────────────────────────────────────────────────────────────
@@ -333,7 +334,8 @@ namespace ChasingLight
                 var input = _otpDigitInputs[index];
                 if (input == null) continue;
 
-                input.characterLimit = 1;
+                // Không giới hạn characterLimit = 1 để TMP_InputField không cắt chuỗi trước khi onValueChanged nhận được dữ liệu paste
+                input.characterLimit = 0;
                 input.onValueChanged.RemoveAllListeners();
                 input.onValueChanged.AddListener(val => OnOtpDigitValueChanged(index, val));
             }
@@ -508,30 +510,121 @@ namespace ChasingLight
         private void OnOtpDigitValueChanged(int index, string value)
         {
             if (_updatingOtpFields || _otpDigitInputs == null) return;
+            if (string.IsNullOrEmpty(value)) return;
 
-            // Hỗ trợ paste nhiều số cùng lúc
-            if (!string.IsNullOrEmpty(value) && value.Length > 1)
+            string digits = ExtractDigits(value);
+
+            // Loại bỏ ký tự không phải chữ số
+            if (digits.Length == 0)
             {
                 _updatingOtpFields = true;
-                int cursor = index;
-                foreach (char c in value)
-                {
-                    if (!char.IsDigit(c)) continue;
-                    if (cursor >= _otpDigitInputs.Length) break;
-                    if (_otpDigitInputs[cursor] != null)
-                        _otpDigitInputs[cursor].text = c.ToString();
-                    cursor++;
-                }
+                if (_otpDigitInputs[index] != null)
+                    _otpDigitInputs[index].text = "";
                 _updatingOtpFields = false;
-                FocusOtpBox(Mathf.Min(cursor, _otpDigitInputs.Length - 1));
                 return;
             }
 
+            // Hỗ trợ paste nhiều số cùng lúc
+            if (digits.Length > 1)
+            {
+                // Nếu ô hiện tại đã có sẵn 1 số trước khi paste khiến tổng độ dài vượt OtpLength,
+                // ưu tiên lấy đúng chuỗi chữ số từ clipboard để không bị lệch vị trí.
+                if (digits.Length > _otpDigitInputs.Length)
+                {
+                    string clipboardDigits = ExtractDigits(GUIUtility.systemCopyBuffer);
+                    if (clipboardDigits.Length >= _otpDigitInputs.Length && digits.Contains(clipboardDigits))
+                    {
+                        digits = clipboardDigits;
+                    }
+                }
+
+                ApplyOtpDigits(index, digits);
+                return;
+            }
+
+            // Chuẩn hóa lại ô hiện tại chỉ còn đúng 1 chữ số (phòng trường hợp nhập/paste kèm khoảng trắng)
+            if (value != digits)
+            {
+                _updatingOtpFields = true;
+                if (_otpDigitInputs[index] != null)
+                    _otpDigitInputs[index].text = digits;
+                _updatingOtpFields = false;
+            }
+
             // Tự động nhảy sang ô tiếp theo khi nhập 1 chữ số
-            if (!string.IsNullOrEmpty(value) && index + 1 < _otpDigitInputs.Length)
+            if (index + 1 < _otpDigitInputs.Length)
             {
                 FocusOtpBox(index + 1);
             }
+        }
+
+        private void HandleOtpPasteShortcut()
+        {
+            if (_enterOtpPanel == null || !_enterOtpPanel.activeInHierarchy) return;
+            if (_otpDigitInputs == null) return;
+
+            var keyboard = Keyboard.current;
+            if (keyboard == null || !keyboard.vKey.wasPressedThisFrame) return;
+
+            bool modifierPressed =
+                keyboard.leftCtrlKey.isPressed ||
+                keyboard.rightCtrlKey.isPressed ||
+                keyboard.leftCommandKey.isPressed ||
+                keyboard.rightCommandKey.isPressed;
+
+            if (!modifierPressed) return;
+
+            // Nếu đang focus vào một ô OTP, để TMP_InputField tự xử lý paste và kích hoạt OnOtpDigitValueChanged
+            // nhằm tránh paste trùng giữa Update() và TMP_InputField.LateUpdate().
+            GameObject selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+            if (selected != null)
+            {
+                for (int i = 0; i < _otpDigitInputs.Length; i++)
+                {
+                    if (_otpDigitInputs[i] != null && _otpDigitInputs[i].gameObject == selected)
+                        return;
+                }
+            }
+
+            string digits = ExtractDigits(GUIUtility.systemCopyBuffer);
+            if (string.IsNullOrEmpty(digits)) return;
+
+            ApplyOtpDigits(0, digits);
+        }
+
+        private void ApplyOtpDigits(int startIndex, string digits)
+        {
+            if (_otpDigitInputs == null || string.IsNullOrEmpty(digits)) return;
+
+            // Nếu paste đủ (hoặc hơn) số lượng ô OTP, luôn điền từ ô đầu tiên
+            int cursor = digits.Length >= _otpDigitInputs.Length ? 0 : Mathf.Clamp(startIndex, 0, _otpDigitInputs.Length - 1);
+
+            _updatingOtpFields = true;
+            int lastFilled = cursor;
+            for (int i = 0; i < digits.Length && cursor < _otpDigitInputs.Length; i++)
+            {
+                if (_otpDigitInputs[cursor] != null)
+                    _otpDigitInputs[cursor].text = digits[i].ToString();
+                lastFilled = cursor;
+                cursor++;
+            }
+            _updatingOtpFields = false;
+
+            int nextFocus = Mathf.Min(lastFilled + 1, _otpDigitInputs.Length - 1);
+            FocusOtpBox(nextFocus);
+        }
+
+        private static string ExtractDigits(string raw)
+        {
+            if (string.IsNullOrEmpty(raw)) return "";
+
+            var sb = new StringBuilder(raw.Length);
+            for (int i = 0; i < raw.Length; i++)
+            {
+                if (char.IsDigit(raw[i]))
+                    sb.Append(raw[i]);
+            }
+            return sb.ToString();
         }
 
         private void HandleOtpBackspaceNavigation()
