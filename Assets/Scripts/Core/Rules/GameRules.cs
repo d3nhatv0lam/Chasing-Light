@@ -463,6 +463,31 @@ namespace ChasingLight
             return Mathf.Clamp(stars, 1, 3);
         }
 
+        /// <summary>
+        /// Chuẩn hóa và định dạng nhãn điều kiện cho 3 mốc sao (1★, 2★, 3★).
+        /// Mốc 1★ là hoàn thành màn ("Clear"); 2 mốc tiếp theo lấy theo các điều kiện giới hạn thời gian giảm dần.
+        /// </summary>
+        public static string[] FormatStarMilestones(IReadOnlyList<StateStar> starConditions)
+        {
+            var labels = new[] { "Clear", string.Empty, string.Empty };
+            if (starConditions == null || starConditions.Count == 0)
+                return labels;
+
+            var timedMilestones = starConditions
+                .Where(star => star != null && star.hasTimeLimit && star.maxTimeSeconds > 0)
+                .OrderByDescending(star => star.maxTimeSeconds)
+                .Take(2)
+                .ToList();
+
+            for (int i = 0; i < timedMilestones.Count; i++)
+            {
+                int seconds = timedMilestones[i].maxTimeSeconds;
+                labels[i + 1] = $"Within {seconds / 60:00}:{seconds % 60:00}";
+            }
+
+            return labels;
+        }
+
         #endregion
     }
 }

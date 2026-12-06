@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -33,7 +34,18 @@ namespace ChasingLight
         [SerializeField] private Color starInactiveColor = new Color(0.3f, 0.3f, 0.3f, 0.5f);
         [SerializeField] private TextMeshProUGUI txtVictoryTime;
         [SerializeField] private TextMeshProUGUI txtVictorySteps;
+        [SerializeField] private GameObject starMilestonesContainer;
+        [SerializeField] private StarMilestoneSlot[] starMilestoneSlots;
+        [SerializeField] private Color milestoneInactiveTextColor = new Color(0.6f, 0.7f, 0.8f, 0.75f);
         [SerializeField] private Button btnNextStage;
+
+        [Serializable]
+        private struct StarMilestoneSlot
+        {
+            public GameObject root;
+            public TextMeshProUGUI label;
+            public Image[] starIcons;
+        }
         [SerializeField] private Button btnVictoryHome;
         [SerializeField] private Button btnVictoryReplay;
 
@@ -85,8 +97,14 @@ namespace ChasingLight
         private void OnButtonClicked(Action callback)
         {
             // UIButtonAudio on the button handles sound, fallback here if not present
-            AudioManager.Instance?.PlayUI(SoundID.UI_Click);
+            PlayUISound(SoundID.UI_Click);
             callback?.Invoke();
+        }
+
+        private static void PlayUISound(SoundID soundId)
+        {
+            if (AudioManager.Instance != null)
+                AudioManager.Instance.PlayUI(soundId);
         }
 
         public void ShowPause()
@@ -109,7 +127,13 @@ namespace ChasingLight
                 instructionPopup.Show();
         }
 
-        public void ShowVictory(int stars, int steps, int timeSeconds, StageAsset nextStage, Difficulty currentDiff)
+        public void ShowVictory(
+            int stars,
+            int steps,
+            int timeSeconds,
+            StageAsset nextStage,
+            Difficulty currentDiff,
+            IReadOnlyList<StateStar> starConditions = null)
         {
             HideAll();
 
@@ -117,6 +141,7 @@ namespace ChasingLight
             int secs = timeSeconds % 60;
             txtVictoryTime.text = $"{mins:00}:{secs:00}";
             txtVictorySteps.text = $"{steps}";
+            UpdateStarMilestones(stars, starConditions);
 
             // Kiểm tra trạng thái phá đảo (nextStage == null)
             if (nextStage != null)
@@ -138,7 +163,7 @@ namespace ChasingLight
                 else if (victoryPanel != null)
                     victoryPanel.SetActive(true);
 
-                AudioManager.Instance?.PlayUI(SoundID.UI_VictoryModal);
+                PlayUISound(SoundID.UI_VictoryModal);
 
                 // Kích hoạt animation sao
                 if (starRating != null)
@@ -168,7 +193,7 @@ namespace ChasingLight
             else if (defeatPanel != null)
                 defeatPanel.SetActive(true);
 
-            AudioManager.Instance?.PlayUI(SoundID.UI_DefeatModal);
+            PlayUISound(SoundID.UI_DefeatModal);
             txtDefeatReason.text = string.IsNullOrEmpty(reason) ? "Stage Failed!" : reason;
 
             if (btnDefeatRetry != null)
@@ -192,6 +217,47 @@ namespace ChasingLight
             else if (defeatPanel != null) defeatPanel.SetActive(false);
 
             if (instructionPopup != null) instructionPopup.Hide();
+        }
+
+        private void UpdateStarMilestones(int earnedStars, IReadOnlyList<StateStar> starConditions)
+        {
+            bool hasConditions = starConditions != null && starConditions.Count > 0;
+            if (starMilestonesContainer != null)
+                starMilestonesContainer.SetActive(hasConditions);
+
+            if (!hasConditions || starMilestoneSlots == null)
+                return;
+
+            string[] labels = GameRules.FormatStarMilestones(starConditions);
+
+            for (int i = 0; i < starMilestoneSlots.Length; i++)
+            {
+                var slot = starMilestoneSlots[i];
+                string label = i < labels.Length ? labels[i] : string.Empty;
+                bool hasLabel = !string.IsNullOrEmpty(label);
+
+                if (slot.root != null)
+                    slot.root.SetActive(hasLabel);
+
+                if (!hasLabel) continue;
+
+                bool isEarned = i < earnedStars;
+
+                if (slot.label != null)
+                {
+                    slot.label.text = label;
+                    slot.label.color = isEarned ? starActiveColor : milestoneInactiveTextColor;
+                }
+
+                if (slot.starIcons != null)
+                {
+                    for (int s = 0; s < slot.starIcons.Length; s++)
+                    {
+                        if (slot.starIcons[s] != null)
+                            slot.starIcons[s].color = isEarned ? starActiveColor : starInactiveColor;
+                    }
+                }
+            }
         }
 
         private void StopAllModalCoroutines()
@@ -258,7 +324,7 @@ namespace ChasingLight
                 if (starIcons[i] != null)
                 {
                     starIcons[i].color = starActiveColor;
-                    AudioManager.Instance?.PlayUI(SoundID.UI_StarCount);
+                    PlayUISound(SoundID.UI_StarCount);
                 }
                 yield return new WaitForSecondsRealtime(0.28f);
             }
