@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using NUnit.Framework;
+using TMPro;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
@@ -138,6 +139,139 @@ namespace ChasingLight.Tests
             Assert.AreEqual(active, icons[0].color);
             Assert.AreEqual(active, icons[1].color);
             Assert.AreEqual(active, icons[2].color);
+        }
+
+        [Test]
+        public void GameRules_FormatStarMilestones_SortsTimedConditionsAndHandlesFallbacks()
+        {
+            var standard = new List<StateStar>
+            {
+                new StateStar(false, 0),
+                new StateStar(true, 420),
+                new StateStar(true, 180)
+            };
+            CollectionAssert.AreEqual(
+                new[] { "Clear", "<= 07:00", "<= 03:00" },
+                GameRules.FormatStarMilestones(standard));
+
+            var reversed = new List<StateStar>
+            {
+                new StateStar(false, 0),
+                new StateStar(true, 180),
+                new StateStar(true, 420)
+            };
+            CollectionAssert.AreEqual(
+                new[] { "Clear", "<= 07:00", "<= 03:00" },
+                GameRules.FormatStarMilestones(reversed));
+
+            var partial = new List<StateStar>
+            {
+                new StateStar(false, 0),
+                new StateStar(true, 95)
+            };
+            CollectionAssert.AreEqual(
+                new[] { "Clear", "<= 01:35", string.Empty },
+                GameRules.FormatStarMilestones(partial));
+
+            CollectionAssert.AreEqual(
+                new[] { "Clear", string.Empty, string.Empty },
+                GameRules.FormatStarMilestones(null));
+        }
+
+        [Test]
+        public void StageModalsView_ShowVictory_UpdatesMilestoneLabelsColorsAndNullFallback()
+        {
+            var root = new GameObject("TestStageModalsView");
+            _createdObjects.Add(root);
+
+            var overlay = new GameObject("Overlay");
+            overlay.transform.SetParent(root.transform);
+
+            var txtTimeGo = new GameObject("TxtTime");
+            txtTimeGo.transform.SetParent(root.transform);
+            var txtTime = txtTimeGo.AddComponent<TextMeshProUGUI>();
+
+            var txtStepsGo = new GameObject("TxtSteps");
+            txtStepsGo.transform.SetParent(root.transform);
+            var txtSteps = txtStepsGo.AddComponent<TextMeshProUGUI>();
+
+            var btnNextGo = new GameObject("BtnNext");
+            btnNextGo.transform.SetParent(root.transform);
+            var btnNext = btnNextGo.AddComponent<Button>();
+
+            var milestonesContainer = new GameObject("StarMilestonesContainer");
+            milestonesContainer.transform.SetParent(root.transform);
+
+            var slotRoots = new GameObject[3];
+            var slotLabels = new TextMeshProUGUI[3];
+            var slotIcons = new Image[3];
+            for (int i = 0; i < 3; i++)
+            {
+                slotRoots[i] = new GameObject($"Milestone_{i + 1}");
+                slotRoots[i].transform.SetParent(milestonesContainer.transform);
+
+                var labelGo = new GameObject("Txt_Milestone");
+                labelGo.transform.SetParent(slotRoots[i].transform);
+                slotLabels[i] = labelGo.AddComponent<TextMeshProUGUI>();
+
+                var iconGo = new GameObject("Icon_Star");
+                iconGo.transform.SetParent(slotRoots[i].transform);
+                slotIcons[i] = iconGo.AddComponent<Image>();
+            }
+
+            var modalsView = root.AddComponent<StageModalsView>();
+            Color activeColor = Color.yellow;
+            Color inactiveStarColor = Color.gray;
+            Color inactiveTextColor = Color.cyan;
+
+            var so = new SerializedObject(modalsView);
+            so.FindProperty("overlayDim").objectReferenceValue = overlay;
+            so.FindProperty("txtVictoryTime").objectReferenceValue = txtTime;
+            so.FindProperty("txtVictorySteps").objectReferenceValue = txtSteps;
+            so.FindProperty("btnNextStage").objectReferenceValue = btnNext;
+            so.FindProperty("starActiveColor").colorValue = activeColor;
+            so.FindProperty("starInactiveColor").colorValue = inactiveStarColor;
+            so.FindProperty("milestoneInactiveTextColor").colorValue = inactiveTextColor;
+            so.FindProperty("starMilestonesContainer").objectReferenceValue = milestonesContainer;
+
+            var slotsProp = so.FindProperty("starMilestoneSlots");
+            slotsProp.arraySize = 3;
+            for (int i = 0; i < 3; i++)
+            {
+                var slotProp = slotsProp.GetArrayElementAtIndex(i);
+                slotProp.FindPropertyRelative("root").objectReferenceValue = slotRoots[i];
+                slotProp.FindPropertyRelative("label").objectReferenceValue = slotLabels[i];
+                var iconsProp = slotProp.FindPropertyRelative("starIcons");
+                iconsProp.arraySize = 1;
+                iconsProp.GetArrayElementAtIndex(0).objectReferenceValue = slotIcons[i];
+            }
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            var conditions = new List<StateStar>
+            {
+                new StateStar(false, 0),
+                new StateStar(true, 420),
+                new StateStar(true, 180)
+            };
+
+            modalsView.ShowVictory(2, 14, 215, null, Difficulty.Easy, conditions);
+
+            Assert.IsTrue(milestonesContainer.activeSelf);
+            Assert.AreEqual("03:35", txtTime.text);
+            Assert.AreEqual("14", txtSteps.text);
+            Assert.AreEqual("Clear", slotLabels[0].text);
+            Assert.AreEqual("<= 07:00", slotLabels[1].text);
+            Assert.AreEqual("<= 03:00", slotLabels[2].text);
+
+            Assert.AreEqual(activeColor, slotLabels[0].color);
+            Assert.AreEqual(activeColor, slotLabels[1].color);
+            Assert.AreEqual(inactiveTextColor, slotLabels[2].color);
+            Assert.AreEqual(activeColor, slotIcons[0].color);
+            Assert.AreEqual(activeColor, slotIcons[1].color);
+            Assert.AreEqual(inactiveStarColor, slotIcons[2].color);
+
+            modalsView.ShowVictory(1, 5, 10, null, Difficulty.Easy, null);
+            Assert.IsFalse(milestonesContainer.activeSelf);
         }
     }
 }

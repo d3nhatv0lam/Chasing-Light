@@ -335,7 +335,7 @@ namespace ChasingLight
 
                 audioListener?.PlayGoalReachedSound();
 
-                int timeDone = Mathf.Max(1, Mathf.RoundToInt(_stageTimer));
+                int timeDone = Mathf.Max(1, _stageState.ElapsedTimeSeconds);
                 int stars = result.StarsEarned;
                 int steps = result.StepCount;
 
@@ -356,7 +356,8 @@ namespace ChasingLight
                     steps,
                     timeDone,
                     nextStage,
-                    currentStageAsset.Difficulty
+                    currentStageAsset.Difficulty,
+                    _stageState.Data.StateStars
                 );
             }
             else if (result.Status == StageStatus.Lost)
