@@ -345,5 +345,35 @@ namespace ChasingLight.Tests
             Assert.IsTrue(rec1.needsSync, "Bản ghi vừa được cải thiện trong lúc sync phải giữ needsSync = true.");
             Assert.IsTrue(_saveManager.CurrentSave.hasUnsyncedChanges);
         }
+
+        [Test]
+        public void SaveStageResult_SameStarsSameTime_FewerSteps_UpdatesRecord()
+        {
+            string stageId = Guid.NewGuid().ToString();
+
+            _saveManager.SaveStageResult(stageId, 1, Difficulty.Easy, starsEarned: 3, timeDoneSeconds: 15, stepCount: 12);
+
+            bool isNewBest = _saveManager.SaveStageResult(stageId, 1, Difficulty.Easy, starsEarned: 3, timeDoneSeconds: 15, stepCount: 9);
+
+            Assert.IsTrue(isNewBest);
+            var record = _saveManager.GetStageRecord(stageId);
+            Assert.AreEqual(9, record.bestStepCount);
+        }
+
+        [Test]
+        public void SaveStageResult_SameStarsSameTime_MoreOrEqualSteps_DoesNotOverwrite()
+        {
+            string stageId = Guid.NewGuid().ToString();
+
+            _saveManager.SaveStageResult(stageId, 1, Difficulty.Easy, starsEarned: 3, timeDoneSeconds: 15, stepCount: 9);
+
+            bool sameSteps = _saveManager.SaveStageResult(stageId, 1, Difficulty.Easy, starsEarned: 3, timeDoneSeconds: 15, stepCount: 9);
+            bool moreSteps = _saveManager.SaveStageResult(stageId, 1, Difficulty.Easy, starsEarned: 3, timeDoneSeconds: 15, stepCount: 14);
+
+            Assert.IsFalse(sameSteps);
+            Assert.IsFalse(moreSteps);
+            var record = _saveManager.GetStageRecord(stageId);
+            Assert.AreEqual(9, record.bestStepCount);
+        }
     }
 }

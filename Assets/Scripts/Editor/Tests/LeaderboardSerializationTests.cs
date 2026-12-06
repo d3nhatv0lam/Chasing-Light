@@ -45,7 +45,8 @@ namespace ChasingLight.Tests
             var top2 = wrapper.items[1];
             Assert.AreEqual("u-102", top2.userId);
             Assert.AreEqual("ShadowWalker", top2.displayName);
-            Assert.IsNull(top2.avatarUrl);
+            // Unity JsonUtility ánh xạ giá trị JSON null của trường string thành string.Empty; LeaderboardItemView kiểm tra bằng string.IsNullOrWhiteSpace.
+            Assert.AreEqual(string.Empty, top2.avatarUrl);
             Assert.AreEqual(35, top2.totalStars);
             Assert.AreEqual(2, top2.rank);
         }

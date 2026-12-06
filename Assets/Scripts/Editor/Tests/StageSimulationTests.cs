@@ -336,5 +336,434 @@ namespace ChasingLight.Tests
             Assert.AreEqual(new Vector2Int(2, -1), state.Entities[1].Position, "Tọa độ Player ở ngoài biên y=-1");
             Assert.AreEqual(StageStatus.Lost, state.Status);
         }
+
+        [Test]
+        public void ReachGoal_WinsAndCalculatesOneToThreeStarsByTime()
+        {
+            var cells = new List<CellData>
+            {
+                new CellData(new Vector2Int(0, 0), CellType.Floor),
+                new CellData(new Vector2Int(1, 0), CellType.Goal),
+            };
+            var grid = new GridData(2, 3, cells);
+            var stateStars = new List<StateStar>
+            {
+                new StateStar(false, 0),
+                new StateStar(true, 420),
+                new StateStar(true, 180)
+            };
+
+            StepResult RunToGoal(int elapsedSeconds)
+            {
+                var entities = new List<EntityData> { new EntityData(1, EntityType.Player, new Vector2Int(0, 0)) };
+                var data = new StageData("test-goal-stars", 1, Difficulty.Easy, grid, entities, 5,
+                    new List<SwitchData>(), new List<GateData>(), new List<TeleportData>(), stateStars);
+                var state = new StageState(data);
+                var sim = new StageSimulation(state);
+                sim.TickTime(elapsedSeconds);
+                return sim.ExecuteStep(EntityCommand.Right);
+            }
+
+            var threeStars = RunToGoal(120);
+            Assert.IsTrue(threeStars.Success);
+            Assert.AreEqual(StageStatus.Won, threeStars.Status);
+            Assert.AreEqual(3, threeStars.StarsEarned);
+
+            var twoStars = RunToGoal(300);
+            Assert.AreEqual(StageStatus.Won, twoStars.Status);
+            Assert.AreEqual(2, twoStars.StarsEarned);
+
+            var oneStar = RunToGoal(500);
+            Assert.AreEqual(StageStatus.Won, oneStar.Status);
+            Assert.AreEqual(1, oneStar.StarsEarned);
+        }
+
+        [Test]
+        public void Shadow_SpawnsAtDelayStep_AndBecomesIdleAfterHistoryEnds()
+        {
+            var cells = new List<CellData>
+            {
+                new CellData(new Vector2Int(0, 1), CellType.Start),
+                new CellData(new Vector2Int(1, 1), CellType.Floor),
+                new CellData(new Vector2Int(2, 1), CellType.Floor),
+                new CellData(new Vector2Int(3, 1), CellType.Floor),
+                new CellData(new Vector2Int(4, 1), CellType.Floor),
+                new CellData(new Vector2Int(5, 1), CellType.Floor),
+            };
+            var grid = new GridData(3, 6, cells);
+            var entities = new List<EntityData>
+            {
+                new EntityData(1, EntityType.Player, new Vector2Int(0, 1)),
+                new EntityData(2, EntityType.Shadow, new Vector2Int(0, 1))
+            };
+            var data = new StageData("test-shadow-delay", 1, Difficulty.Easy, grid, entities,
+                shadowSpawnDelaySteps: 2, new List<SwitchData>(), new List<GateData>(),
+                new List<TeleportData>(), new List<StateStar>());
+            var state = new StageState(data);
+            var sim = new StageSimulation(state);
+
+            // Bước 1: chưa đủ delay -> Shadow chưa spawn
+            var step1 = sim.ExecuteStep(EntityCommand.Right);
+            Assert.IsFalse(state.Entities[2].Active);
+            Assert.AreEqual(0, step1.Spawns.Count);
+
+            // Bước 2: đạt delay=2 -> Shadow spawn tại Start (0, 1) nhưng chưa di chuyển
+            var step2 = sim.ExecuteStep(EntityCommand.Right);
+            Assert.IsTrue(state.Entities[2].Active);
+            Assert.AreEqual(1, step2.Spawns.Count);
+            Assert.AreEqual(new Vector2Int(0, 1), state.Entities[2].Position);
+
+            // Bước 3 & 4: Shadow lặp lại 2 lệnh đầu (Right, Right)
+            var step3 = sim.ExecuteStep(EntityCommand.Right);
+            Assert.AreEqual(EntityCommand.Right, step3.ShadowCommand);
+            Assert.AreEqual(new Vector2Int(1, 1), state.Entities[2].Position);
+
+            var step4 = sim.ExecuteStep(EntityCommand.Right);
+            Assert.AreEqual(EntityCommand.Right, step4.ShadowCommand);
+            Assert.AreEqual(new Vector2Int(2, 1), state.Entities[2].Position);
+
+            // Bước 5: hết N bước lịch sử -> Shadow đứng yên (None)
+            var step5 = sim.ExecuteStep(EntityCommand.Right);
+            Assert.AreEqual(EntityCommand.None, step5.ShadowCommand);
+            Assert.AreEqual(new Vector2Int(2, 1), state.Entities[2].Position);
+        }
+
+        [Test]
+        public void Collision_PlayerAndShadowMeetOnSameTile_LosesGame()
+        {
+            var cells = new List<CellData>
+            {
+                new CellData(new Vector2Int(0, 0), CellType.Floor),
+                new CellData(new Vector2Int(1, 0), CellType.Floor),
+                new CellData(new Vector2Int(2, 0), CellType.Floor),
+            };
+            var grid = new GridData(2, 3, cells);
+            var entities = new List<EntityData>
+            {
+                new EntityData(1, EntityType.Player, new Vector2Int(0, 0)),
+                new EntityData(2, EntityType.Shadow, new Vector2Int(2, 0)),
+            };
+            var data = new StageData("test-same-tile", 1, Difficulty.Easy, grid, entities,
+                shadowSpawnDelaySteps: 1, new List<SwitchData>(), new List<GateData>(),
+                new List<TeleportData>(), new List<StateStar>());
+            var state = new StageState(data);
+            state.Entities[2].Active = true;
+            state.History.Add(EntityCommand.Left);
+            state.StepCount = 1;
+
+            var sim = new StageSimulation(state);
+            var result = sim.ExecuteStep(EntityCommand.Right);
+
+            Assert.IsTrue(result.Success);
+            Assert.AreEqual(new Vector2Int(1, 0), state.Entities[1].Position);
+            Assert.AreEqual(new Vector2Int(1, 0), state.Entities[2].Position);
+            Assert.AreEqual(StageStatus.Lost, result.Status);
+            Assert.AreEqual(0, result.StarsEarned);
+        }
+
+        [Test]
+        public void Collision_PlayerAndShadowSwapAdjacentTiles_LosesGame()
+        {
+            var cells = new List<CellData>
+            {
+                new CellData(new Vector2Int(0, 0), CellType.Floor),
+                new CellData(new Vector2Int(1, 0), CellType.Floor),
+            };
+            var grid = new GridData(2, 2, cells);
+            var entities = new List<EntityData>
+            {
+                new EntityData(1, EntityType.Player, new Vector2Int(0, 0)),
+                new EntityData(2, EntityType.Shadow, new Vector2Int(1, 0)),
+            };
+            var data = new StageData("test-swap-collision", 1, Difficulty.Easy, grid, entities,
+                shadowSpawnDelaySteps: 1, new List<SwitchData>(), new List<GateData>(),
+                new List<TeleportData>(), new List<StateStar>());
+            var state = new StageState(data);
+            state.Entities[2].Active = true;
+            state.History.Add(EntityCommand.Left);
+            state.StepCount = 1;
+
+            var sim = new StageSimulation(state);
+            var result = sim.ExecuteStep(EntityCommand.Right);
+
+            Assert.IsTrue(result.Success);
+            Assert.AreEqual(StageStatus.Lost, result.Status);
+            Assert.AreEqual(0, result.StarsEarned);
+        }
+
+        [Test]
+        public void Collision_PlayerReachesGoalWhileCaughtByShadow_LosesInsteadOfWinning()
+        {
+            var cells = new List<CellData>
+            {
+                new CellData(new Vector2Int(0, 0), CellType.Floor),
+                new CellData(new Vector2Int(1, 0), CellType.Goal),
+                new CellData(new Vector2Int(2, 0), CellType.Floor),
+            };
+            var grid = new GridData(2, 3, cells);
+            var entities = new List<EntityData>
+            {
+                new EntityData(1, EntityType.Player, new Vector2Int(0, 0)),
+                new EntityData(2, EntityType.Shadow, new Vector2Int(2, 0)),
+            };
+            var data = new StageData("test-goal-caught", 1, Difficulty.Easy, grid, entities,
+                shadowSpawnDelaySteps: 1, new List<SwitchData>(), new List<GateData>(),
+                new List<TeleportData>(), new List<StateStar>());
+            var state = new StageState(data);
+            state.Entities[2].Active = true;
+            state.History.Add(EntityCommand.Left);
+            state.StepCount = 1;
+
+            var sim = new StageSimulation(state);
+            var result = sim.ExecuteStep(EntityCommand.Right);
+
+            Assert.AreEqual(StageStatus.Lost, result.Status);
+            Assert.AreEqual(0, result.StarsEarned);
+        }
+
+        [Test]
+        public void TeleportLoop_FiveTeleportsInSingleTurn_EliminatesPlayerAndLoses()
+        {
+            var cells = new List<CellData>
+            {
+                new CellData(new Vector2Int(0, 0), CellType.Floor),
+                new CellData(new Vector2Int(1, 0), CellType.Teleport),
+                new CellData(new Vector2Int(3, 0), CellType.Teleport),
+                new CellData(new Vector2Int(1, 1), CellType.Switch),
+            };
+            var grid = new GridData(3, 5, cells);
+            var entities = new List<EntityData>
+            {
+                new EntityData(1, EntityType.Player, new Vector2Int(0, 0)),
+                new EntityData(2, EntityType.Shadow, new Vector2Int(1, 1)),
+            };
+            var switches = new List<SwitchData>
+            {
+                new SwitchData(1, new Vector2Int(1, 1), SwitchMode.Hold, initialActivated: false)
+            };
+            var teleports = new List<TeleportData>
+            {
+                new TeleportData(1, new Vector2Int(1, 0), new Vector2Int(3, 0),
+                    new SwitchCondition(LinkLogic.All, new List<int> { 1 }), initialEnabled: false)
+            };
+            var data = new StageData("test-tp-loop", 1, Difficulty.Hard, grid, entities,
+                shadowSpawnDelaySteps: 1, switches, new List<GateData>(), teleports, new List<StateStar>());
+            var state = new StageState(data);
+            state.Entities[2].Active = true;
+            state.History.Add(EntityCommand.None);
+            state.StepCount = 1;
+
+            var sim = new StageSimulation(state);
+            var result = sim.ExecuteStep(EntityCommand.Right);
+
+            Assert.IsTrue(result.Success);
+            Assert.AreEqual(5, result.Teleports.Count);
+            Assert.IsFalse(state.Entities[1].Alive);
+            Assert.AreEqual(StageStatus.Lost, result.Status);
+        }
+
+        [Test]
+        public void Teleport_WithSwitchCondition_TurnsOffTeleportAndLinkedSwitchesAfterUse()
+        {
+            var cells = new List<CellData>
+            {
+                new CellData(new Vector2Int(0, 0), CellType.Floor),
+                new CellData(new Vector2Int(1, 0), CellType.Teleport),
+                new CellData(new Vector2Int(3, 0), CellType.Teleport),
+                new CellData(new Vector2Int(1, 1), CellType.Switch),
+            };
+            var grid = new GridData(3, 5, cells);
+            var entities = new List<EntityData> { new EntityData(1, EntityType.Player, new Vector2Int(0, 0)) };
+            var switches = new List<SwitchData>
+            {
+                new SwitchData(1, new Vector2Int(1, 1), SwitchMode.Latching, initialActivated: true)
+            };
+            var teleports = new List<TeleportData>
+            {
+                new TeleportData(1, new Vector2Int(1, 0), new Vector2Int(3, 0),
+                    new SwitchCondition(LinkLogic.All, new List<int> { 1 }), initialEnabled: true)
+            };
+            var data = new StageData("test-tp-disable", 1, Difficulty.Normal, grid, entities,
+                shadowSpawnDelaySteps: 5, switches, new List<GateData>(), teleports, new List<StateStar>());
+            var state = new StageState(data);
+
+            var sim = new StageSimulation(state);
+            var result = sim.ExecuteStep(EntityCommand.Right);
+
+            Assert.IsTrue(result.Success);
+            Assert.AreEqual(new Vector2Int(3, 0), state.Entities[1].Position);
+            Assert.IsFalse(state.TeleportStates[1]);
+            Assert.IsFalse(state.SwitchStates[1]);
+        }
+
+        [Test]
+        public void Gate_InitialSolidTrue_ClosesWhenLinkedSwitchActivated()
+        {
+            var cells = new List<CellData>
+            {
+                new CellData(new Vector2Int(0, 1), CellType.Floor),
+                new CellData(new Vector2Int(1, 1), CellType.Switch),
+                new CellData(new Vector2Int(3, 1), CellType.Gate),
+            };
+            var grid = new GridData(3, 5, cells);
+            var entities = new List<EntityData> { new EntityData(1, EntityType.Player, new Vector2Int(0, 1)) };
+            var switches = new List<SwitchData>
+            {
+                new SwitchData(1, new Vector2Int(1, 1), SwitchMode.Latching, initialActivated: false)
+            };
+            var gates = new List<GateData>
+            {
+                new GateData(1, new Vector2Int(3, 1),
+                    new SwitchCondition(LinkLogic.All, new List<int> { 1 }), initialSolid: true)
+            };
+            var data = new StageData("test-gate-inverse", 1, Difficulty.Normal, grid, entities,
+                shadowSpawnDelaySteps: 5, switches, gates, new List<TeleportData>(), new List<StateStar>());
+            var state = new StageState(data);
+            Assert.IsTrue(state.GateStates[1]);
+
+            var sim = new StageSimulation(state);
+            sim.ExecuteStep(EntityCommand.Right);
+
+            Assert.IsTrue(state.SwitchStates[1]);
+            Assert.IsFalse(state.GateStates[1]);
+        }
+
+        [Test]
+        public void SwitchMode_Latching_RemainsActivatedAfterPlayerStepsOff()
+        {
+            var cells = new List<CellData>
+            {
+                new CellData(new Vector2Int(0, 0), CellType.Switch),
+                new CellData(new Vector2Int(1, 0), CellType.Floor),
+                new CellData(new Vector2Int(2, 0), CellType.Gate),
+            };
+            var grid = new GridData(2, 4, cells);
+            var entities = new List<EntityData> { new EntityData(1, EntityType.Player, new Vector2Int(0, 0)) };
+            var switches = new List<SwitchData>
+            {
+                new SwitchData(1, new Vector2Int(0, 0), SwitchMode.Latching, initialActivated: true)
+            };
+            var gates = new List<GateData>
+            {
+                new GateData(1, new Vector2Int(2, 0),
+                    new SwitchCondition(LinkLogic.All, new List<int> { 1 }), initialSolid: false)
+            };
+            var data = new StageData("test-latching", 1, Difficulty.Easy, grid, entities,
+                shadowSpawnDelaySteps: 5, switches, gates, new List<TeleportData>(), new List<StateStar>());
+            var state = new StageState(data);
+            state.GateStates[1] = true;
+
+            var sim = new StageSimulation(state);
+            sim.ExecuteStep(EntityCommand.Right);
+
+            Assert.AreEqual(new Vector2Int(1, 0), state.Entities[1].Position);
+            Assert.IsTrue(state.SwitchStates[1]);
+            Assert.IsTrue(state.GateStates[1]);
+        }
+
+        [Test]
+        public void LinkLogic_Any_OpensGateWhenOnlyOneSwitchIsActive()
+        {
+            var cells = new List<CellData>
+            {
+                new CellData(new Vector2Int(0, 0), CellType.Floor),
+                new CellData(new Vector2Int(1, 0), CellType.Switch),
+                new CellData(new Vector2Int(2, 0), CellType.Switch),
+                new CellData(new Vector2Int(3, 0), CellType.Gate),
+            };
+            var grid = new GridData(2, 4, cells);
+            var entities = new List<EntityData> { new EntityData(1, EntityType.Player, new Vector2Int(0, 0)) };
+            var switches = new List<SwitchData>
+            {
+                new SwitchData(1, new Vector2Int(1, 0), SwitchMode.Latching, initialActivated: false),
+                new SwitchData(2, new Vector2Int(2, 0), SwitchMode.Latching, initialActivated: false),
+            };
+            var gates = new List<GateData>
+            {
+                new GateData(1, new Vector2Int(3, 0),
+                    new SwitchCondition(LinkLogic.Any, new List<int> { 1, 2 }), initialSolid: false)
+            };
+            var data = new StageData("test-any-logic", 1, Difficulty.Normal, grid, entities,
+                shadowSpawnDelaySteps: 5, switches, gates, new List<TeleportData>(), new List<StateStar>());
+            var state = new StageState(data);
+
+            var sim = new StageSimulation(state);
+            sim.ExecuteStep(EntityCommand.Right);
+
+            Assert.IsTrue(state.SwitchStates[1]);
+            Assert.IsFalse(state.SwitchStates[2]);
+            Assert.IsTrue(state.GateStates[1]);
+        }
+
+        [Test]
+        public void PoleAndPoleTile_PlayerStandsOnPoleTileButFallsThroughPole()
+        {
+            var cells = new List<CellData>
+            {
+                new CellData(new Vector2Int(0, 2), CellType.PoleTile),
+                new CellData(new Vector2Int(1, 2), CellType.Pole),
+                new CellData(new Vector2Int(1, 0), CellType.Floor),
+            };
+            var grid = new GridData(4, 3, cells);
+            var entities = new List<EntityData> { new EntityData(1, EntityType.Player, new Vector2Int(0, 2)) };
+            var data = new StageData("test-pole", 1, Difficulty.Easy, grid, entities,
+                shadowSpawnDelaySteps: 5, new List<SwitchData>(), new List<GateData>(),
+                new List<TeleportData>(), new List<StateStar>());
+            var state = new StageState(data);
+
+            var rules = new GameRules();
+            Assert.IsTrue(rules.CanStandAt(state, new Vector2Int(0, 2)));
+            Assert.IsFalse(rules.CanStandAt(state, new Vector2Int(1, 2)));
+
+            var sim = new StageSimulation(state);
+            var result = sim.ExecuteStep(EntityCommand.Right);
+
+            Assert.AreEqual(new Vector2Int(1, 0), state.Entities[1].Position);
+            Assert.AreEqual(1, result.Falls.Count);
+        }
+
+        [Test]
+        public void InvalidMove_OutOfGridBounds_DisallowedByCanExecuteStep()
+        {
+            var cells = new List<CellData> { new CellData(new Vector2Int(0, 0), CellType.Floor) };
+            var grid = new GridData(2, 2, cells);
+            var entities = new List<EntityData> { new EntityData(1, EntityType.Player, new Vector2Int(0, 0)) };
+            var data = new StageData("test-oob", 1, Difficulty.Easy, grid, entities,
+                shadowSpawnDelaySteps: 5, new List<SwitchData>(), new List<GateData>(),
+                new List<TeleportData>(), new List<StateStar>());
+            var state = new StageState(data);
+            var sim = new StageSimulation(state);
+
+            Assert.IsFalse(sim.CanExecuteStep(EntityCommand.Left));
+            Assert.IsFalse(sim.CanExecuteStep(EntityCommand.None));
+        }
+
+        [Test]
+        public void EndedStage_TickTimeAndExecuteStepDoNotModifyState()
+        {
+            var cells = new List<CellData>
+            {
+                new CellData(new Vector2Int(0, 0), CellType.Floor),
+                new CellData(new Vector2Int(1, 0), CellType.Goal),
+            };
+            var grid = new GridData(2, 3, cells);
+            var entities = new List<EntityData> { new EntityData(1, EntityType.Player, new Vector2Int(0, 0)) };
+            var data = new StageData("test-ended", 1, Difficulty.Easy, grid, entities,
+                shadowSpawnDelaySteps: 5, new List<SwitchData>(), new List<GateData>(),
+                new List<TeleportData>(), new List<StateStar>());
+            var state = new StageState(data);
+            var sim = new StageSimulation(state);
+
+            sim.TickTime(45);
+            var winResult = sim.ExecuteStep(EntityCommand.Right);
+            Assert.AreEqual(StageStatus.Won, winResult.Status);
+
+            sim.TickTime(30);
+            Assert.AreEqual(45, state.ElapsedTimeSeconds);
+
+            var extraStep = sim.ExecuteStep(EntityCommand.Left);
+            Assert.IsFalse(extraStep.Success);
+            Assert.AreEqual(1, state.StepCount);
+        }
     }
 }
