@@ -97,8 +97,14 @@ namespace ChasingLight
         private void OnButtonClicked(Action callback)
         {
             // UIButtonAudio on the button handles sound, fallback here if not present
-            AudioManager.Instance?.PlayUI(SoundID.UI_Click);
+            PlayUISound(SoundID.UI_Click);
             callback?.Invoke();
+        }
+
+        private static void PlayUISound(SoundID soundId)
+        {
+            if (AudioManager.Instance != null)
+                AudioManager.Instance.PlayUI(soundId);
         }
 
         public void ShowPause()
@@ -157,7 +163,7 @@ namespace ChasingLight
                 else if (victoryPanel != null)
                     victoryPanel.SetActive(true);
 
-                AudioManager.Instance?.PlayUI(SoundID.UI_VictoryModal);
+                PlayUISound(SoundID.UI_VictoryModal);
 
                 // Kích hoạt animation sao
                 if (starRating != null)
@@ -187,7 +193,7 @@ namespace ChasingLight
             else if (defeatPanel != null)
                 defeatPanel.SetActive(true);
 
-            AudioManager.Instance?.PlayUI(SoundID.UI_DefeatModal);
+            PlayUISound(SoundID.UI_DefeatModal);
             txtDefeatReason.text = string.IsNullOrEmpty(reason) ? "Stage Failed!" : reason;
 
             if (btnDefeatRetry != null)
@@ -318,7 +324,7 @@ namespace ChasingLight
                 if (starIcons[i] != null)
                 {
                     starIcons[i].color = starActiveColor;
-                    AudioManager.Instance?.PlayUI(SoundID.UI_StarCount);
+                    PlayUISound(SoundID.UI_StarCount);
                 }
                 yield return new WaitForSecondsRealtime(0.28f);
             }

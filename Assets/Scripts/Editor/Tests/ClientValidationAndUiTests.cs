@@ -151,7 +151,7 @@ namespace ChasingLight.Tests
                 new StateStar(true, 180)
             };
             CollectionAssert.AreEqual(
-                new[] { "Clear", "<= 07:00", "<= 03:00" },
+                new[] { "Clear", "Within 07:00", "Within 03:00" },
                 GameRules.FormatStarMilestones(standard));
 
             var reversed = new List<StateStar>
@@ -161,7 +161,7 @@ namespace ChasingLight.Tests
                 new StateStar(true, 420)
             };
             CollectionAssert.AreEqual(
-                new[] { "Clear", "<= 07:00", "<= 03:00" },
+                new[] { "Clear", "Within 07:00", "Within 03:00" },
                 GameRules.FormatStarMilestones(reversed));
 
             var partial = new List<StateStar>
@@ -170,7 +170,7 @@ namespace ChasingLight.Tests
                 new StateStar(true, 95)
             };
             CollectionAssert.AreEqual(
-                new[] { "Clear", "<= 01:35", string.Empty },
+                new[] { "Clear", "Within 01:35", string.Empty },
                 GameRules.FormatStarMilestones(partial));
 
             CollectionAssert.AreEqual(
@@ -260,8 +260,8 @@ namespace ChasingLight.Tests
             Assert.AreEqual("03:35", txtTime.text);
             Assert.AreEqual("14", txtSteps.text);
             Assert.AreEqual("Clear", slotLabels[0].text);
-            Assert.AreEqual("<= 07:00", slotLabels[1].text);
-            Assert.AreEqual("<= 03:00", slotLabels[2].text);
+            Assert.AreEqual("Within 07:00", slotLabels[1].text);
+            Assert.AreEqual("Within 03:00", slotLabels[2].text);
 
             Assert.AreEqual(activeColor, slotLabels[0].color);
             Assert.AreEqual(activeColor, slotLabels[1].color);

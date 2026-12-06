@@ -482,7 +482,7 @@ namespace ChasingLight
             for (int i = 0; i < timedMilestones.Count; i++)
             {
                 int seconds = timedMilestones[i].maxTimeSeconds;
-                labels[i + 1] = $"<= {seconds / 60:00}:{seconds % 60:00}";
+                labels[i + 1] = $"Within {seconds / 60:00}:{seconds % 60:00}";
             }
 
             return labels;
